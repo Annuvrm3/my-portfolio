@@ -163,6 +163,8 @@ fieldset.field{border:0;padding:0;margin:0 0 16px}
 .form-btns{display:flex;gap:12px;flex-wrap:wrap}
 .btn.dark{background:var(--navy);color:#fff}.btn.dark:hover{background:var(--navy-2)}
 .form-msg{margin-top:12px;font-weight:500;color:#A12C2C;min-height:1.4em}
+.form-msg.ok{color:#1E7B45}
+.hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 @media (max-width:860px){.rev-grid,.row2{grid-template-columns:1fr}}
 
 @media (max-width:860px){
@@ -362,7 +364,7 @@ fieldset.field{border:0;padding:0;margin:0 0 16px}
 
     <form class="rev-form" id="rev-form" novalidate>
       <h3>Worked with me? Leave a review</h3>
-      <p class="hint">Your rating and feedback come straight to me. Approved reviews are shown on this page.</p>
+      <p class="hint">Your rating and feedback come straight to me. Reviews appear on this page after I approve them.</p>
       <fieldset class="field">
         <legend>Your rating</legend>
         <div class="star-input">
@@ -381,9 +383,9 @@ fieldset.field{border:0;padding:0;margin:0 0 16px}
         <select id="r-rel" name="rel"><option>Client</option><option>Team member</option><option>Colleague</option><option>Manager</option><option>Vendor / Partner</option></select>
       </div>
       <div class="field"><label for="r-text">Your review</label><textarea id="r-text" name="text" rows="4" required></textarea></div>
+      <div class="hp" aria-hidden="true"><label for="r-web">Website</label><input id="r-web" name="website" tabindex="-1" autocomplete="off"></div>
       <div class="form-btns">
-        <button type="submit" class="btn wa" data-via="wa"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>Send via WhatsApp</button>
-        <button type="submit" class="btn dark" data-via="mail">Send via Email</button>
+        <button type="submit" class="btn dark" id="r-submit">Submit review</button>
       </div>
       <p class="form-msg" id="form-msg" role="status"></p>
     </form>
@@ -413,43 +415,59 @@ fieldset.field{border:0;padding:0;margin:0 0 16px}
 <footer>© 2026 Anurag Verma</footer>
 <a class="wa-float" href="https://wa.me/918757315151?text=Hi%20Anurag%2C%20I%20came%20across%20your%20portfolio%20and%20would%20like%20to%20connect." target="_blank" rel="noopener" aria-label="Chat with Anurag on WhatsApp"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg><span>Chat on WhatsApp</span></a>
 <script>
-/* ADD REAL REVIEWS HERE once people send them to you. Example:
-   { name: "Full Name", role: "Developer, Company", rel: "Team member", rating: 5, text: "Their words..." },
-*/
-const REVIEWS = [
-];
+/* Reviews come from the server (annuvrm3.in/api/reviews) after you approve them in /admin.
+   STATIC_REVIEWS is only a fallback for copies of the site without the server (e.g. GitHub Pages). */
+const STATIC_REVIEWS = [];
+const WA_NUMBER = '918757315151';
 
 (function () {
   const grid = document.getElementById('rev-grid');
   const sum = document.getElementById('rev-summary');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
-  if (REVIEWS.length) {
-    const avg = REVIEWS.reduce((a, r) => a + r.rating, 0) / REVIEWS.length;
-    sum.hidden = false;
-    sum.innerHTML = '<b>' + avg.toFixed(1) + '</b><span class="stars" aria-hidden="true">' + stars(Math.round(avg)) + '</span><span>Average of ' + REVIEWS.length + ' review' + (REVIEWS.length > 1 ? 's' : '') + '</span>';
-    grid.innerHTML = REVIEWS.map(r =>
+
+  function render(list) {
+    if (!list.length) { grid.hidden = true; sum.hidden = true; return; }
+    const avg = list.reduce((a, r) => a + r.rating, 0) / list.length;
+    sum.hidden = false; grid.hidden = false;
+    sum.innerHTML = '<b>' + avg.toFixed(1) + '</b><span class="stars" aria-hidden="true">' + stars(Math.round(avg)) + '</span><span>Average of ' + list.length + ' review' + (list.length > 1 ? 's' : '') + '</span>';
+    grid.innerHTML = list.map(r =>
       '<article class="rev"><span class="stars" role="img" aria-label="' + r.rating + ' out of 5 stars">' + stars(r.rating) + '</span>' +
       '<blockquote>“' + esc(r.text) + '”</blockquote>' +
       '<div class="who">' + esc(r.name) + '<small>' + esc([r.role, r.rel].filter(Boolean).join(' · ')) + '</small></div></article>').join('');
-  } else { grid.hidden = true; }
+  }
+  render(STATIC_REVIEWS);
+  fetch('/api/reviews').then(r => r.ok ? r.json() : Promise.reject()).then(d => render(d.reviews || [])).catch(() => {});
 
   const form = document.getElementById('rev-form');
   const msg = document.getElementById('form-msg');
-  form.addEventListener('submit', function (e) {
+  const btn = document.getElementById('r-submit');
+  form.addEventListener('submit', async function (e) {
     e.preventDefault();
-    const via = (e.submitter && e.submitter.dataset.via) || 'wa';
+    msg.className = 'form-msg';
     const rating = (form.querySelector('input[name=rating]:checked') || {}).value;
-    const name = form.name.value.trim(), text = form.text.value.trim();
-    if (!rating || !name || !text) { msg.textContent = 'Please add a star rating, your name and your review.'; return; }
-    msg.textContent = '';
-    const body = 'Review for Anurag Verma\n\nRating: ' + rating + '/5 ' + stars(+rating) +
-      '\nName: ' + name + '\nRole: ' + (form.role.value.trim() || '-') + '\nWorked together as: ' + form.rel.value +
-      '\n\nReview: ' + text + '\n\nI agree to this review being shown on the portfolio.';
-    const url = via === 'mail'
-      ? 'mailto:anurag.verma@annuvrm3.in?cc=anuragverma846@gmail.com&subject=' + encodeURIComponent('Portfolio review from ' + name) + '&body=' + encodeURIComponent(body)
-      : 'https://wa.me/918757315151?text=' + encodeURIComponent(body);
-    window.open(url, '_blank', 'noopener');
+    const data = {
+      rating: Number(rating), name: form.name.value.trim(), role: form.role.value.trim(),
+      rel: form.rel.value, text: form.text.value.trim(), website: form.website.value
+    };
+    if (!data.rating || !data.name || data.text.length < 10) { msg.textContent = 'Please add a star rating, your name and a short review (at least 10 characters).'; return; }
+    btn.disabled = true; msg.textContent = 'Sending…';
+    try {
+      const r = await fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      const out = await r.json().catch(() => ({}));
+      if (r.status === 404 || r.status >= 502) throw new Error('offline');
+      if (!r.ok) { msg.textContent = out.error || 'Something went wrong. Please try again.'; btn.disabled = false; return; }
+      form.reset(); msg.className = 'form-msg ok';
+      msg.textContent = out.message || 'Thank you! Your review was received and will appear after approval.';
+    } catch (err) {
+      // Server not reachable (e.g. GitHub Pages copy): fall back to WhatsApp
+      const body = 'Review for Anurag Verma\n\nRating: ' + data.rating + '/5 ' + stars(data.rating) + '\nName: ' + data.name +
+        '\nRole: ' + (data.role || '-') + '\nWorked together as: ' + data.rel + '\n\nReview: ' + data.text +
+        '\n\nI agree to this review being shown on the portfolio.';
+      window.open('https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(body), '_blank', 'noopener');
+      msg.className = 'form-msg ok'; msg.textContent = 'Opening WhatsApp so you can send your review.';
+    }
+    btn.disabled = false;
   });
 })();
 </script>
